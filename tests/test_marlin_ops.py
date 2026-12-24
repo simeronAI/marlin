@@ -1,0 +1,232 @@
+"""CPU unit tests for the standalone Marlin reference primitives."""
+import unittest
+import torch
+import torch.nn as nn
+
+from marlin import (
+    DifferentiableLoopCache,
+    find_subspan_token_indices,
+    inject_virtual_prefix,
+    make_causal_4d_mask,
+    overwrite_register_slots,
+    soft_decode_topk,
+    soft_decode_topk_module,
+)
+
+
+class ScaledHead(nn.Module):
+    """Minimal replica of an untied nGPT LM head with learned per-vocab logit scaling."""
+
+    def __init__(self, vocab: int, dim: int) -> None:
+        super().__init__()
+        self.weight = nn.Parameter(torch.randn(vocab, dim) * 0.1)
+        self.scale = nn.Parameter(torch.ones(vocab) * 2.0)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return (x @ self.weight.t()) * self.scale
+
+
+class FakeQuantizedHead(nn.Module):
+    """Simulates a quantized linear head whose .weight tensor is int8."""
+
+    def __init__(self, vocab: int, dim: int) -> None:
+        super().__init__()
+        self.register_buffer("weight", torch.ones(vocab, dim, dtype=torch.int8))
+        self.proj = nn.Linear(dim, vocab, bias=False)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.proj(x)
+
+
+class FakeFastBPETokenizer:
+    """Simulates a GPT-2/Qwen/Ouro/Dory leading-space BPE tokenizer with offset_mapping."""
+
+    def __call__(self, text: str, return_offsets_mapping: bool = False, add_special_tokens: bool = False):
+        # Tokenize into leading-space words (merging space with following word, like byte-level BPE)
+        offsets = []
+        i = 0
+        n = len(text)
+        while i < n:
+            start = i
+            if text[i] == " ":
+                i += 1
+            while i < n and text[i] not in " \n?":
+                i += 1
+            if i == start:
+                i += 1
+            # Split long names like "Angles" into two subtokens (" Ang", "les")
+            tok = text[start:i]
+            if tok.strip() == "Angles":
+                mid = start + (4 if tok.startswith(" ") else 3)
+                offsets.append((start, mid))
+                offsets.append((mid, i))
+            else:
+                offsets.append((start, i))
+        return {"input_ids": list(range(len(offsets))), "offset_mapping": offsets}
+
+
+class TestMarlinOps(unittest.TestCase):
+    def test_soft_decode_topk_rms_and_gradients(self) -> None:
+        torch.manual_seed(0)
+        V, D = 256, 32
+        embed = nn.Parameter(torch.randn(V, D) * 0.25)
+        lm_head = nn.Parameter(torch.randn(V, D) * 0.25)
+        h = torch.randn(2, 4, D, requires_grad=True)
+
+        z, logits = soft_decode_topk(h, lm_head, embed, k=32, tau=1.0, match_embed_rms=True)
+        self.assertEqual(z.shape, (2, 4, D))
+        self.assertEqual(logits.shape, (2, 4, V))
+        self.assertEqual(logits.dtype, torch.float32)
+
+        ref_rms = embed.detach().float().pow(2).mean(dim=-1).sqrt().mean()
+        z_rms = z.detach().float().pow(2).mean(dim=-1).sqrt()
+        self.assertTrue(torch.allclose(z_rms, ref_rms.expand_as(z_rms), atol=1e-4))
+
+        z.pow(2).sum().backward()
+        self.assertIsNotNone(h.grad)
+        self.assertGreater(h.grad.abs().sum().item(), 0.0)
+        self.assertGreater(lm_head.grad.abs().sum().item(), 0.0)
+        self.assertGreater(embed.grad.abs().sum().item(), 0.0)
+
+    def test_zero_vector_grad_no_nan_and_fp16_low_tau(self) -> None:
+        V, D = 64, 16
+        embed = nn.Parameter(torch.zeros(V, D))
+        lm_head = nn.Parameter(torch.randn(V, D) * 5.0)
+        h = torch.randn(2, D, requires_grad=True)
+
+        z, _ = soft_decode_topk(h, lm_head, embed, k=16, tau=1.0, match_embed_rms=True)
+        z.sum().backward()
+        self.assertFalse(torch.isnan(z).any())
+        self.assertFalse(torch.isnan(h.grad).any())
+
+        # FP16 with small tau must not overflow top_vals / tau before upcasting to FP32
+        embed_fp16 = torch.randn(V, D, dtype=torch.float16) * 0.2
+        head_fp16 = torch.randn(V, D, dtype=torch.float16) * 10.0
+        h_fp16 = torch.randn(2, D, dtype=torch.float16) * 5.0
+        z16, logits16 = soft_decode_topk(h_fp16, head_fp16, embed_fp16, k=16, tau=1e-4)
+        self.assertFalse(torch.isnan(z16).any())
+        self.assertFalse(torch.isinf(z16).any())
+        self.assertEqual(logits16.dtype, torch.float32)
+
+        with self.assertRaises(ValueError):
+            soft_decode_topk(h, lm_head, embed, k=0)
+        with self.assertRaises(ValueError):
+            soft_decode_topk(h, lm_head, embed, tau=0.0)
+
+    def test_soft_decode_topk_module_custom_and_quantized_head(self) -> None:
+        torch.manual_seed(1)
+        V, D = 128, 16
+        embed = nn.Parameter(torch.randn(V, D) * 0.3)
+        head = ScaledHead(V, D)
+        h = torch.randn(3, D, requires_grad=True)
+
+        z, logits = soft_decode_topk_module(h, head, embed, k=16, tau=1.0, match_embed_rms=True)
+        self.assertEqual(z.shape, (3, D))
+        self.assertEqual(logits.shape, (3, V))
+        z.sum().backward()
+        self.assertGreater(head.scale.grad.abs().sum().item(), 0.0)
+
+        # Quantized int8 weight attribute must not truncate float hidden states to int8
+        qhead = FakeQuantizedHead(V, D)
+        zq, _ = soft_decode_topk_module(h.detach(), qhead, embed.detach(), k=16)
+        self.assertEqual(zq.dtype, h.dtype)
+        self.assertFalse(torch.isnan(zq).any())
+
+    def test_inject_virtual_prefix_right_left_and_all_pad(self) -> None:
+        B, T, M, D = 3, 5, 2, 8
+        prompt = torch.arange(B * T * D, dtype=torch.float32).reshape(B, T, D)
+        slots = torch.full((B, M, D), -1.0)
+
+        # Right-padded including an all-pad row
+        mask_right = torch.tensor([[1, 1, 1, 1, 0], [1, 1, 1, 1, 1], [0, 0, 0, 0, 0]])
+        comb, new_mask = inject_virtual_prefix(prompt, slots, mask_right, bos_count=1, padding_side="right")
+        self.assertEqual(comb.shape, (B, T + M, D))
+        self.assertTrue(torch.equal(comb[0, 0], prompt[0, 0]))
+        self.assertTrue(torch.equal(comb[0, 1 : 1 + M], slots[0]))
+        self.assertEqual(new_mask[0].tolist(), [1, 1, 1, 1, 1, 1, 0])
+        self.assertEqual(new_mask[2].tolist(), [0, 0, 0, 0, 0, 0, 0])
+
+        # Left-padded including an interior 0 and an all-pad row
+        mask_left = torch.tensor([[0, 0, 1, 1, 1], [0, 1, 0, 1, 1], [0, 0, 0, 0, 0]])
+        comb_l, new_mask_l = inject_virtual_prefix(prompt, slots, mask_left, bos_count=1, padding_side="left")
+        self.assertEqual(new_mask_l[0].tolist(), [0, 0, 1, 1, 1, 1, 1])
+        self.assertEqual(new_mask_l[1].tolist(), [0, 1, 1, 1, 0, 1, 1])
+        self.assertEqual(new_mask_l[2].tolist(), [0, 0, 0, 0, 0, 0, 0])
+        self.assertTrue(torch.equal(comb_l[0, 2], prompt[0, 2]))
+        self.assertTrue(torch.equal(comb_l[0, 3 : 3 + M], slots[0]))
+        self.assertTrue(torch.equal(comb_l[0, 3 + M :], prompt[0, 3:]))
+
+        with self.assertRaises(ValueError):
+            inject_virtual_prefix(prompt, slots, padding_side="center")
+
+    def test_overwrite_register_right_left_and_validation(self) -> None:
+        B, T, M, D = 2, 6, 1, 8
+        prompt = torch.randn(B, T, D)
+        slot_h1 = torch.ones(B, M, D)
+        slot_h2 = torch.full((B, M, D), 2.0)
+
+        # Right-padded 100-hop overwrite
+        seq, _ = inject_virtual_prefix(prompt, slot_h1)
+        for _ in range(100):
+            seq = overwrite_register_slots(seq, slot_h2, n_prev_slots=M)
+        self.assertEqual(seq.shape, (B, T + M, D))
+        self.assertTrue(torch.equal(seq[:, 1 : 1 + M], slot_h2))
+        self.assertTrue(torch.equal(seq[:, 0], prompt[:, 0]))
+        self.assertTrue(torch.equal(seq[:, 1 + M :], prompt[:, 1:]))
+
+        # Left-padded overwrite must update the slot after left-pad + BOS
+        mask_l = torch.tensor([[0, 0, 1, 1, 1, 1], [1, 1, 1, 1, 1, 1]])
+        seq_l, new_mask_l = inject_virtual_prefix(prompt, slot_h1, mask_l, padding_side="left")
+        seq_l2 = overwrite_register_slots(
+            seq_l, slot_h2, n_prev_slots=M, attention_mask=new_mask_l, padding_side="left"
+        )
+        self.assertTrue(torch.equal(seq_l2[0, 3 : 3 + M], slot_h2[0]))
+        self.assertTrue(torch.equal(seq_l2[0, 2], prompt[0, 2]))
+        self.assertTrue(torch.equal(seq_l2[1, 1 : 1 + M], slot_h2[1]))
+
+        with self.assertRaises(ValueError):
+            overwrite_register_slots(seq, torch.ones(B, 2, D), n_prev_slots=1)
+
+    def test_find_subspan_bpe_leading_space_single_and_multi_token(self) -> None:
+        tok = FakeFastBPETokenizer()
+        p1 = "What's the birth city of the person Ju is married to?\nDirect answer:"
+        span1 = find_subspan_token_indices(tok, p1, "Ju", has_bos=True)
+        self.assertIsNotNone(span1)
+        self.assertEqual(span1[1] - span1[0], 1)
+
+        p2 = "What's the birth city of the person Angles is married to?\nDirect answer:"
+        span2 = find_subspan_token_indices(tok, p2, "Angles", has_bos=True)
+        self.assertIsNotNone(span2)
+        self.assertEqual(span2[1] - span2[0], 2)
+
+    def test_causal_mask_chunked_and_multiloop_cache(self) -> None:
+        mask_2d = torch.tensor([[1, 1, 1, 0]])
+        m4d = make_causal_4d_mask(mask_2d, dtype=torch.float32)
+        self.assertEqual(m4d.shape, (1, 1, 4, 4))
+        self.assertLess(m4d[0, 0, 0, 1].item(), -1e6)
+        self.assertEqual(m4d[0, 0, 2, 0].item(), 0.0)
+        self.assertLess(m4d[0, 0, 2, 3].item(), -1e6)
+
+        # Chunked prefill 1 < Q < K must enforce right-aligned causality
+        m_chunk = make_causal_4d_mask(torch.ones((1, 5), dtype=torch.long), dtype=torch.float32, query_len=2)
+        self.assertEqual(m_chunk.shape, (1, 1, 2, 5))
+        self.assertEqual(m_chunk[0, 0, 0, 3].item(), 0.0)
+        self.assertLess(m_chunk[0, 0, 0, 4].item(), -1e6)
+        self.assertEqual(m_chunk[0, 0, 1, 4].item(), 0.0)
+
+        # Multi-loop cache isolates loop_idx=0 vs loop_idx=1 for the same layer_idx
+        cache = DifferentiableLoopCache()
+        k0 = torch.randn(1, 2, 3, 4, requires_grad=True)
+        v0 = torch.randn(1, 2, 3, 4, requires_grad=True)
+        k1 = torch.randn(1, 2, 3, 4, requires_grad=True)
+        v1 = torch.randn(1, 2, 3, 4, requires_grad=True)
+        cache.update(k0, v0, layer_idx=0, loop_idx=0)
+        cache.update(k1, v1, layer_idx=0, loop_idx=1)
+        self.assertEqual(cache.get_seq_length(layer_idx=0, loop_idx=0), 3)
+        self.assertEqual(cache.get_seq_length(layer_idx=0, loop_idx=1), 3)
+        cache.crop(2)
+        self.assertEqual(cache.get_seq_length(layer_idx=0, loop_idx=0), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

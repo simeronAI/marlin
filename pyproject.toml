@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "marlin-kv"
+version = "0.1.0"
+description = "Marlin: Parameter-free recurrent KV memory for looped language models (arXiv:2612.39723)"
+readme = "README.md"
+license = { text = "Apache-2.0" }
+authors = [
+  { name = "Konstantinos Sarantinos", email = "costas@simeron.ai" },
+  { name = "Gregory Sarantinos" },
+]
+requires-python = ">=3.10"
+dependencies = [
+  "torch>=2.4.0",
+]
+
+[project.urls]
+Paper = "https://arxiv.org/abs/2612.39723"
+Homepage = "https://github.com/simeronAI/marlin"
+
+[tool.setuptools.packages.find]
+include = ["marlin*"]
