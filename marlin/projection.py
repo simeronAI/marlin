@@ -123,6 +123,10 @@ def soft_decode_topk_module(
     """
     _validate_topk_args(k, tau)
     head_param = getattr(lm_head, "weight", None)
+    if not isinstance(head_param, torch.Tensor):
+        head_param = next(lm_head.parameters(), None)
+    if not isinstance(head_param, torch.Tensor):
+        head_param = next(lm_head.buffers(), None)
     if isinstance(head_param, torch.Tensor):
         head_device = head_param.device
         head_dtype = head_param.dtype if head_param.is_floating_point() else hidden.dtype

@@ -132,6 +132,14 @@ class TestMarlinOps(unittest.TestCase):
         self.assertEqual(zq.dtype, h.dtype)
         self.assertFalse(torch.isnan(zq).any())
 
+        # Composite wrapper module (no direct .weight attribute) resolves parameter dtype cleanly
+        seq_head = nn.Sequential(nn.LayerNorm(D), nn.Linear(D, V, bias=False)).to(dtype=torch.bfloat16)
+        z_seq, logits_seq = soft_decode_topk_module(h.detach().float(), seq_head, embed.detach().bfloat16(), k=16)
+        self.assertEqual(z_seq.shape, (3, D))
+        self.assertEqual(z_seq.dtype, torch.float32)
+        self.assertEqual(logits_seq.dtype, torch.float32)
+        self.assertFalse(torch.isnan(z_seq).any())
+
     def test_inject_virtual_prefix_right_left_and_all_pad(self) -> None:
         B, T, M, D = 3, 5, 2, 8
         prompt = torch.arange(B * T * D, dtype=torch.float32).reshape(B, T, D)
@@ -187,6 +195,18 @@ class TestMarlinOps(unittest.TestCase):
         with self.assertRaises(ValueError):
             overwrite_register_slots(seq, torch.ones(B, 2, D), n_prev_slots=1)
 
+        # Left-padded row where first_valid + bos_count + n_prev_slots > T must raise rather than silently truncate
+        short_mask_l = torch.tensor([[0, 0, 0, 0, 1, 1], [1, 1, 1, 1, 1, 1]])
+        with self.assertRaises(ValueError):
+            overwrite_register_slots(
+                prompt,
+                torch.ones(B, 2, D),
+                n_prev_slots=2,
+                bos_count=1,
+                attention_mask=short_mask_l,
+                padding_side="left",
+            )
+
     def test_find_subspan_bpe_leading_space_single_and_multi_token(self) -> None:
         tok = FakeFastBPETokenizer()
         p1 = "What's the birth city of the person Ju is married to?\nDirect answer:"
@@ -198,6 +218,22 @@ class TestMarlinOps(unittest.TestCase):
         span2 = find_subspan_token_indices(tok, p2, "Angles", has_bos=True)
         self.assertIsNotNone(span2)
         self.assertEqual(span2[1] - span2[0], 2)
+
+    def test_find_subspan_unicode_combining_marks(self) -> None:
+        class CharTokenizer:
+            def __call__(self, text: str, return_offsets_mapping: bool = False, add_special_tokens: bool = False):
+                return {"input_ids": list(range(len(text))), "offset_mapping": [(i, i + 1) for i in range(len(text))]}
+
+        tok = CharTokenizer()
+        # Arabic diacritized prompt matched by undiacritized entity query
+        ar_prompt = "أين يعيش زوج مُحَمَّد في المدينة؟"
+        span = find_subspan_token_indices(tok, ar_prompt, "محمد", has_bos=False)
+        self.assertIsNotNone(span)
+        self.assertEqual(ar_prompt[span[0] : span[1]], "مُحَمَّد")
+
+        # Combining mark (Shadda) must not act as a word boundary for a partial prefix
+        ar_mid = "زرت المدينة المنوّرة أمس"
+        self.assertIsNone(find_subspan_token_indices(tok, ar_mid, "المنو", has_bos=False))
 
     def test_causal_mask_protect_self_with_query_len(self) -> None:
         mask_2d = torch.ones((1, 4), dtype=torch.long)

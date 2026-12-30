@@ -8,6 +8,7 @@ chain-of-thought tokens or adding architectural parameters.
 from __future__ import annotations
 
 import re
+import unicodedata
 from typing import Any, Dict, Optional, Tuple, Union
 
 import torch
@@ -167,6 +168,12 @@ def overwrite_register_slots(
     device = seq_embeds.device
     has_tokens = attention_mask.any(dim=1)
     first_valid = attention_mask.ne(0).to(torch.long).argmax(dim=1)
+    if has_tokens.any():
+        max_end = int((first_valid[has_tokens] + bos_count + n_prev_slots).max().item())
+        if max_end > T:
+            raise ValueError(
+                f"left-padded register span (first_valid + bos_count + n_prev_slots = {max_end}) exceeds seq_len ({T})"
+            )
     reg_start = first_valid + bos_count
     pos = torch.arange(T, device=device).unsqueeze(0).expand(B, T)
     in_reg = has_tokens.unsqueeze(1) & (pos >= reg_start.unsqueeze(1)) & (pos < (reg_start + n_prev_slots).unsqueeze(1))
@@ -177,6 +184,53 @@ def overwrite_register_slots(
     return seq_embeds
 
 
+def _is_word_or_mark(ch: str) -> bool:
+    return ch.isalnum() or ch == "_" or unicodedata.category(ch) in ("Mn", "Mc")
+
+
+def _strip_combining_with_map(text: str) -> Tuple[str, list[int]]:
+    chars: list[str] = []
+    idx_map: list[int] = []
+    for i, ch in enumerate(text):
+        if unicodedata.category(ch) == "Mn":
+            continue
+        chars.append(ch)
+        idx_map.append(i)
+    return "".join(chars), idx_map
+
+
+def _find_char_span(prompt: str, sub: str) -> Optional[Tuple[int, int]]:
+    # 1. Exact case-insensitive match respecting Unicode combining marks as word characters.
+    for m in re.finditer(re.escape(sub), prompt, flags=re.IGNORECASE):
+        s, e = m.start(), m.end()
+        if (s == 0 or not _is_word_or_mark(prompt[s - 1])) and (e == len(prompt) or not _is_word_or_mark(prompt[e])):
+            return s, e
+
+    # 2. Combining-mark-insensitive match (e.g. undiacritized query vs Arabic Tashkeel or NFD Latin).
+    base_prompt, idx_map = _strip_combining_with_map(prompt)
+    base_sub, _ = _strip_combining_with_map(sub)
+    if base_sub:
+        for m in re.finditer(re.escape(base_sub), base_prompt, flags=re.IGNORECASE):
+            bs, be = m.start(), m.end()
+            if (bs == 0 or not _is_word_or_mark(base_prompt[bs - 1])) and (
+                be == len(base_prompt) or not _is_word_or_mark(base_prompt[be])
+            ):
+                orig_s = idx_map[bs]
+                orig_e = idx_map[be - 1] + 1
+                while orig_e < len(prompt) and unicodedata.category(prompt[orig_e]) in ("Mn", "Mc"):
+                    orig_e += 1
+                return orig_s, orig_e
+
+    # 3. Raw substring fallback (never split right before a combining mark attached to the final char).
+    idx = prompt.lower().find(sub.lower())
+    if idx >= 0:
+        end = idx + len(sub)
+        if end < len(prompt) and unicodedata.category(prompt[end]) in ("Mn", "Mc"):
+            return None
+        return idx, end
+    return None
+
+
 def find_subspan_token_indices(
     tokenizer: Any,
     prompt: str,
@@ -185,7 +239,8 @@ def find_subspan_token_indices(
 ) -> Optional[Tuple[int, int]]:
     """Locate the exact token index span [start, end) of substring `sub` in `prompt`.
 
-    Uses fast-tokenizer `return_offsets_mapping=True` with word-boundary matching
+    Uses fast-tokenizer `return_offsets_mapping=True` with Unicode word-boundary
+    matching (preserving combining marks such as Arabic Tashkeel and NFD accents)
     so leading-space byte-level BPE tokens (such as GPT-2, Qwen, Ouro, and Dory
     space-prefixed tokens) are never missed or shifted right. Falls back cleanly
     for slow tokenizers.
@@ -193,14 +248,10 @@ def find_subspan_token_indices(
     if not sub:
         return None
 
-    m = re.search(r"(?<!\w)" + re.escape(sub) + r"(?!\w)", prompt, flags=re.IGNORECASE)
-    if m is None:
-        idx = prompt.lower().find(sub.lower())
-        if idx < 0:
-            return None
-        char_start, char_end = idx, idx + len(sub)
-    else:
-        char_start, char_end = m.start(), m.end()
+    span = _find_char_span(prompt, sub)
+    if span is None:
+        return None
+    char_start, char_end = span
 
     offset = 1 if has_bos else 0
 
