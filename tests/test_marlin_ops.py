@@ -140,6 +140,12 @@ class TestMarlinOps(unittest.TestCase):
         self.assertEqual(logits_seq.dtype, torch.float32)
         self.assertFalse(torch.isnan(z_seq).any())
 
+        # Plain callable lm_head (not an nn.Module) still works without AttributeError
+        w = embed.detach()
+        z_fn, logits_fn = soft_decode_topk_module(h.detach(), lambda x: x @ w.t(), w, k=16)
+        self.assertEqual(z_fn.shape, (3, D))
+        self.assertEqual(logits_fn.shape, (3, V))
+
     def test_inject_virtual_prefix_right_left_and_all_pad(self) -> None:
         B, T, M, D = 3, 5, 2, 8
         prompt = torch.arange(B * T * D, dtype=torch.float32).reshape(B, T, D)
@@ -235,6 +241,12 @@ class TestMarlinOps(unittest.TestCase):
         ar_mid = "زرت المدينة المنوّرة أمس"
         self.assertIsNone(find_subspan_token_indices(tok, ar_mid, "المنو", has_bos=False))
 
+        # Raw substring fallback continues past a combining-mark partial hit to find a valid later match
+        ar_later = "زرت المدينة المنوّرة والمنو"
+        span_later = find_subspan_token_indices(tok, ar_later, "المنو", has_bos=False)
+        self.assertIsNotNone(span_later)
+        self.assertEqual(ar_later[span_later[0] : span_later[1]], "المنو")
+
     def test_causal_mask_protect_self_with_query_len(self) -> None:
         mask_2d = torch.ones((1, 4), dtype=torch.long)
         bias = torch.tensor([[0.0, 0.0, -1e4, -1e4]])
@@ -289,6 +301,34 @@ class TestMarlinOps(unittest.TestCase):
         self.assertEqual(cache.get_seq_length(layer_idx=0, loop_idx=1), 3)
         cache.crop(2)
         self.assertEqual(cache.get_seq_length(layer_idx=0, loop_idx=0), 2)
+        with self.assertRaises(ValueError):
+            cache.crop(-1)
+
+    def test_causal_mask_padded_query_self_guard_and_empty_left_pad(self) -> None:
+        # Padded query rows during decode (Q=1) and chunked prefill (Q=2) keep self-diagonal at 0.0
+        # so softmax never sees an all-masked row.
+        mask_2d = torch.tensor([[1, 1, 0, 0], [0, 0, 0, 0]], dtype=torch.long)
+        m_dec = make_causal_4d_mask(mask_2d, dtype=torch.float32, query_len=1)
+        self.assertEqual(m_dec[0, 0, 0, 3].item(), 0.0)
+        self.assertEqual(m_dec[1, 0, 0, 3].item(), 0.0)
+        self.assertFalse(torch.isnan(torch.softmax(m_dec, dim=-1)).any())
+
+        m_chunk = make_causal_4d_mask(mask_2d, dtype=torch.float32, query_len=2)
+        self.assertEqual(m_chunk[0, 0, 0, 2].item(), 0.0)
+        self.assertEqual(m_chunk[0, 0, 1, 3].item(), 0.0)
+        self.assertFalse(torch.isnan(torch.softmax(m_chunk, dim=-1)).any())
+
+        with self.assertRaises(ValueError):
+            make_causal_4d_mask(mask_2d, dtype=torch.float32, extra_key_bias=torch.zeros(2, 3))
+
+        # T == 0 in left-padded inject_virtual_prefix must not crash on clamp(0, T - 1)
+        empty_prompt = torch.zeros((2, 0, 8), dtype=torch.float32)
+        slots = torch.ones((2, 2, 8), dtype=torch.float32)
+        empty_mask = torch.zeros((2, 0), dtype=torch.long)
+        comb, out_mask = inject_virtual_prefix(empty_prompt, slots, empty_mask, bos_count=0, padding_side="left")
+        self.assertEqual(comb.shape, (2, 2, 8))
+        self.assertEqual(out_mask.shape, (2, 2))
+        self.assertEqual(out_mask.sum().item(), 0)
 
 
 if __name__ == "__main__":

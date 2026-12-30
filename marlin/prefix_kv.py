@@ -50,7 +50,10 @@ def inject_virtual_prefix(
         raise ValueError(f"attention_mask shape {tuple(attention_mask.shape)} != ({B}, {T})")
 
     M = memory_slots.shape[1]
-    slots = memory_slots.to(dtype=prompt_embeds.dtype, device=prompt_embeds.device)
+    device = prompt_embeds.device
+    slots = memory_slots.to(dtype=prompt_embeds.dtype, device=device)
+    if attention_mask is not None:
+        attention_mask = attention_mask.to(device=device)
 
     if padding_side == "right" or attention_mask is None:
         combined = torch.cat(
@@ -67,9 +70,13 @@ def inject_virtual_prefix(
         )
         return combined, new_mask
 
+    if T == 0:
+        combined = torch.zeros((B, M, D), device=device, dtype=prompt_embeds.dtype)
+        new_mask = torch.zeros((B, M), device=device, dtype=attention_mask.dtype)
+        return combined, new_mask
+
     # Vectorized left-padding insertion (zero host-device syncs, preserves interior/trailing zeros,
     # and keeps all-padding rows masked as 0 without fabricating active tokens).
-    device = prompt_embeds.device
     has_tokens = attention_mask.any(dim=1)  # (B,)
     # Index of first non-zero token per row (0 for all-pad rows, masked out below)
     first_valid = attention_mask.ne(0).to(torch.long).argmax(dim=1)  # (B,)
@@ -166,6 +173,7 @@ def overwrite_register_slots(
         raise ValueError(f"attention_mask shape {tuple(attention_mask.shape)} != ({B}, {T})")
 
     device = seq_embeds.device
+    attention_mask = attention_mask.to(device=device)
     has_tokens = attention_mask.any(dim=1)
     first_valid = attention_mask.ne(0).to(torch.long).argmax(dim=1)
     if has_tokens.any():
@@ -222,13 +230,18 @@ def _find_char_span(prompt: str, sub: str) -> Optional[Tuple[int, int]]:
                 return orig_s, orig_e
 
     # 3. Raw substring fallback (never split right before a combining mark attached to the final char).
-    idx = prompt.lower().find(sub.lower())
-    if idx >= 0:
+    prompt_lower = prompt.lower()
+    sub_lower = sub.lower()
+    search_from = 0
+    while True:
+        idx = prompt_lower.find(sub_lower, search_from)
+        if idx < 0:
+            return None
         end = idx + len(sub)
         if end < len(prompt) and unicodedata.category(prompt[end]) in ("Mn", "Mc"):
-            return None
+            search_from = idx + 1
+            continue
         return idx, end
-    return None
 
 
 def find_subspan_token_indices(
@@ -291,14 +304,19 @@ def make_causal_4d_mask(
     Supports full prefill (Q == K), single-token KV-cached decode (Q == 1), and
     chunked KV-cached prefill (1 < Q < K, right-aligned causal window).
     """
+    if attention_mask_2d.ndim != 2:
+        raise ValueError(f"attention_mask_2d must be 2D (B, K), got shape {tuple(attention_mask_2d.shape)}")
     B, K = attention_mask_2d.shape
     Q = K if query_len is None else query_len
     if Q < 1 or Q > K:
         raise ValueError(f"query_len must satisfy 1 <= Q <= K, got Q={Q}, K={K}")
+    if extra_key_bias is not None and extra_key_bias.shape not in ((B, K), (1, K)):
+        raise ValueError(f"extra_key_bias shape {tuple(extra_key_bias.shape)} != ({B}, {K})")
 
     device = attention_mask_2d.device
     neg_val = -1e4 if dtype == torch.float16 else -1e9
     q_pos = torch.arange(K - Q, K, device=device)
+    diag: Optional[torch.Tensor] = None
 
     mask = torch.zeros((B, 1, Q, K), device=device, dtype=dtype)
 
@@ -320,12 +338,13 @@ def make_causal_4d_mask(
     pad_keys = (attention_mask_2d == 0).unsqueeze(1).unsqueeze(2)
     mask = mask.masked_fill(pad_keys, neg_val)
 
-    if Q == K:
-        pad_q = attention_mask_2d == 0
-        if pad_q.any():
-            eye = torch.eye(K, device=device, dtype=torch.bool).unsqueeze(0).unsqueeze(0)
-            pad_diag = pad_q.unsqueeze(1).unsqueeze(3) & eye
-            mask = mask.masked_fill(pad_diag, 0.0)
+    pad_q = attention_mask_2d[:, K - Q :] == 0
+    if pad_q.any():
+        if diag is None:
+            diag = torch.zeros((Q, K), device=device, dtype=torch.bool)
+            diag[torch.arange(Q, device=device), q_pos] = True
+        pad_diag = pad_q.unsqueeze(1).unsqueeze(3) & diag.unsqueeze(0).unsqueeze(0)
+        mask = mask.masked_fill(pad_diag, 0.0)
     return mask
 
 
@@ -369,6 +388,8 @@ class DifferentiableLoopCache:
         return self.keys[slot].shape[-2] if slot in self.keys else 0
 
     def crop(self, max_length: int) -> None:
+        if max_length < 0:
+            raise ValueError(f"max_length must be non-negative, got {max_length}")
         for slot in list(self.keys.keys()):
             self.keys[slot] = self.keys[slot][..., :max_length, :]
             self.values[slot] = self.values[slot][..., :max_length, :]
