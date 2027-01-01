@@ -280,6 +280,30 @@ class TestMarlinOps(unittest.TestCase):
         self.assertIsNotNone(span_later)
         self.assertEqual(ar_later[span_later[0] : span_later[1]], "المنو")
 
+    def test_find_subspan_lowercase_expansion_raw_fallback(self) -> None:
+        class CharTokenizer:
+            def __call__(self, text: str, return_offsets_mapping: bool = False, add_special_tokens: bool = False):
+                return {"input_ids": list(range(len(text))), "offset_mapping": [(i, i + 1) for i in range(len(text))]}
+
+        tok = CharTokenizer()
+        # U+0130 lowercases to two code points, so the raw fallback hit for an
+        # embedded match sits one index later in the lowercased prompt than in
+        # the original; the span must still name the original characters.
+        prompt = "\u0130xJu"
+        span = find_subspan_token_indices(tok, prompt, "Ju", has_bos=False)
+        self.assertEqual(span, (2, 4))
+        self.assertEqual(prompt[span[0] : span[1]], "Ju")
+
+        # A query spelled with the expanded lowercase form maps back onto the
+        # single original character plus the following one, no further.
+        prompt2 = "\u0130stanbul"
+        span2 = find_subspan_token_indices(tok, prompt2, "i\u0307s", has_bos=False)
+        self.assertEqual(span2, (0, 2))
+        self.assertEqual(prompt2[span2[0] : span2[1]], "\u0130s")
+
+        # Ordinary embedded matches are unchanged.
+        self.assertEqual(find_subspan_token_indices(tok, "xJu", "Ju", has_bos=False), (1, 3))
+
     def test_causal_mask_protect_self_with_query_len(self) -> None:
         mask_2d = torch.ones((1, 4), dtype=torch.long)
         bias = torch.tensor([[0.0, 0.0, -1e4, -1e4]])

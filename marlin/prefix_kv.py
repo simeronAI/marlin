@@ -207,6 +207,16 @@ def _strip_combining_with_map(text: str) -> Tuple[str, list[int]]:
     return "".join(chars), idx_map
 
 
+def _lower_with_map(text: str) -> Tuple[str, list[int]]:
+    chars: list[str] = []
+    idx_map: list[int] = []
+    for i, ch in enumerate(text):
+        lowered = ch.lower()
+        chars.append(lowered)
+        idx_map.extend([i] * len(lowered))
+    return "".join(chars), idx_map
+
+
 def _find_char_span(prompt: str, sub: str) -> Optional[Tuple[int, int]]:
     # 1. Exact case-insensitive match respecting Unicode combining marks as word characters.
     for m in re.finditer(re.escape(sub), prompt, flags=re.IGNORECASE):
@@ -230,18 +240,25 @@ def _find_char_span(prompt: str, sub: str) -> Optional[Tuple[int, int]]:
                 return orig_s, orig_e
 
     # 3. Raw substring fallback (never split right before a combining mark attached to the final char).
-    prompt_lower = prompt.lower()
+    # Lowercase with an index map: some characters expand when lowercased
+    # (U+0130 becomes "i" + U+0307), so a hit in the lowercased prompt is
+    # not at the same index in the original and must be mapped back.
+    prompt_lower, idx_map = _lower_with_map(prompt)
     sub_lower = sub.lower()
+    if not sub_lower:
+        return None
     search_from = 0
     while True:
         idx = prompt_lower.find(sub_lower, search_from)
         if idx < 0:
             return None
-        end = idx + len(sub)
-        if end < len(prompt) and unicodedata.category(prompt[end]) in ("Mn", "Mc"):
+        end_lower = idx + len(sub_lower)
+        orig_s = idx_map[idx]
+        orig_e = idx_map[end_lower - 1] + 1
+        if orig_e < len(prompt) and unicodedata.category(prompt[orig_e]) in ("Mn", "Mc"):
             search_from = idx + 1
             continue
-        return idx, end
+        return orig_s, orig_e
 
 
 def find_subspan_token_indices(
