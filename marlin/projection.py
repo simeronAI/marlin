@@ -147,3 +147,41 @@ def soft_decode_topk_module(
         ref_rms=ref_rms,
     )
     return z, logits.to(device=hidden.device)
+
+
+def soft_decode_slots(
+    hidden: torch.Tensor,
+    lm_head: Union[torch.Tensor, nn.Module],
+    embed_weight: torch.Tensor,
+    k: int = 128,
+    tau: float = 1.0,
+    match_embed_rms: bool = True,
+    ref_rms: Optional[Union[float, torch.Tensor]] = None,
+    *,
+    chunk_size: int = 32,
+) -> torch.Tensor:
+    """Project (..., D) hidden states to memory slots without keeping full logits.
+
+    Process at most chunk_size positions per call. The head must act independently
+    on each row of a 2D input. Pass its weight for a bias-free linear projection,
+    or the module itself to preserve custom scaling and quantization.
+    """
+    _validate_topk_args(k, tau)
+    if chunk_size <= 0:
+        raise ValueError(f"chunk_size must be positive, got {chunk_size}")
+
+    # Compute the reference once for all chunks, bounding the FP32 conversion too.
+    if match_embed_rms and ref_rms is None:
+        total = embed_weight.new_zeros((), dtype=torch.float32)
+        for block in embed_weight.detach().split(4096):
+            total += block.float().square().mean(dim=-1).clamp_min(1e-12).sqrt().sum()
+        ref_rms = total / embed_weight.size(0)
+
+    # Keep the whole vocabulary for each position. Merging separate top-k lists
+    # can change which tokens are selected when low-precision scores tie.
+    project = soft_decode_topk if isinstance(lm_head, torch.Tensor) else soft_decode_topk_module
+    slots = [
+        project(rows, lm_head, embed_weight, k, tau, match_embed_rms, ref_rms)[0]
+        for rows in hidden.reshape(-1, hidden.size(-1)).split(chunk_size)
+    ]
+    return torch.cat(slots, dim=0).reshape(*hidden.shape[:-1], embed_weight.size(-1))

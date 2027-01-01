@@ -9,6 +9,7 @@ from marlin import (
     inject_virtual_prefix,
     make_causal_4d_mask,
     overwrite_register_slots,
+    soft_decode_slots,
     soft_decode_topk,
     soft_decode_topk_module,
 )
@@ -87,6 +88,38 @@ class TestMarlinOps(unittest.TestCase):
         self.assertGreater(h.grad.abs().sum().item(), 0.0)
         self.assertGreater(lm_head.grad.abs().sum().item(), 0.0)
         self.assertGreater(embed.grad.abs().sum().item(), 0.0)
+
+    def test_slot_chunks_match_dense_projection_and_gradients(self) -> None:
+        torch.manual_seed(17)
+        h = torch.randn(3, 2, 8, requires_grad=True).transpose(0, 1)
+        embed = torch.randn(23, 8, requires_grad=True)
+        head = ScaledHead(23, 8)
+        for proj, dense in [(embed, soft_decode_topk), (head, soft_decode_topk_module)]:
+            with self.subTest(head=type(proj)):
+                expected, _ = dense(h, proj, embed, k=5, tau=0.7)
+                slots = soft_decode_slots(h, proj, embed, k=5, tau=0.7, chunk_size=4)
+                torch.testing.assert_close(slots, expected)
+                inputs = [h, embed]
+                if proj is head:
+                    inputs.extend(head.parameters())
+                grad = torch.randn_like(slots)
+                left = torch.autograd.grad(slots, inputs, grad)
+                right = torch.autograd.grad(expected, inputs, grad)
+                for a, b in zip(left, right):
+                    torch.testing.assert_close(a, b)
+
+    def test_slot_chunks_bound_head_batch_size(self) -> None:
+        h = torch.randn(7, 8)
+        embed = torch.randn(19, 8)
+        head = nn.Linear(8, 19)
+        expected, _ = soft_decode_topk_module(h, head, embed, match_embed_rms=False)
+        sizes = []
+        with head.register_forward_pre_hook(lambda _, args: sizes.append(args[0].size(0))):
+            slots = soft_decode_slots(h, head, embed, match_embed_rms=False, chunk_size=3)
+        self.assertEqual(sizes, [3, 3, 1])
+        torch.testing.assert_close(slots, expected)
+        with self.assertRaises(ValueError):
+            soft_decode_slots(h, head, embed, chunk_size=0)
 
     def test_zero_vector_grad_no_nan_and_fp16_low_tau(self) -> None:
         V, D = 64, 16
