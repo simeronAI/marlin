@@ -176,6 +176,18 @@ next_hop_embeds = overwrite_register_slots(
 )
 ```
 
+When projecting several positions per request, use `soft_decode_slots` to feed Phase 2
+without retaining logits for the whole batch. It calls a row-wise head on up to
+`chunk_size` positions at a time. Use the existing functions if you need the logits.
+
+```python
+from marlin import soft_decode_slots
+
+# (batch, slots, hidden_size) -> (batch, slots, embedding_dim)
+memory_slots = soft_decode_slots(h_p1[:, -8:, :], model.lm_head, embed_weight, chunk_size=32)
+phase2_embeds, phase2_mask = inject_virtual_prefix(prompt_embeds, memory_slots, attention_mask)
+```
+
 <details>
 <summary>Additional runtimes (Ollama, vLLM, and Marlin-4B-Dory via NVIDIA Automodel)</summary>
 
