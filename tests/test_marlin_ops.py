@@ -304,6 +304,19 @@ class TestMarlinOps(unittest.TestCase):
         # Ordinary embedded matches are unchanged.
         self.assertEqual(find_subspan_token_indices(tok, "xJu", "Ju", has_bos=False), (1, 3))
 
+        # Greek final sigma: per-character lower() would fold the prompt's
+        # last sigma differently from the query's, so the embedded match
+        # must be found through casefold on both sides.
+        greek_prompt = "x\u039a\u03a9\u03a3\u03a4\u0391\u03a3"
+        greek_span = find_subspan_token_indices(tok, greek_prompt, "\u03a4\u0391\u03a3", has_bos=False)
+        self.assertEqual(greek_span, (4, 7))
+        self.assertEqual(greek_prompt[greek_span[0] : greek_span[1]], "\u03a4\u0391\u03a3")
+
+        # A match may not start or end halfway through an expanded
+        # character: the "i" half of U+0130 is skipped for the real "i".
+        half_prompt = "\u0130xi"
+        self.assertEqual(find_subspan_token_indices(tok, half_prompt, "i", has_bos=False), (2, 3))
+
     def test_causal_mask_protect_self_with_query_len(self) -> None:
         mask_2d = torch.ones((1, 4), dtype=torch.long)
         bias = torch.tensor([[0.0, 0.0, -1e4, -1e4]])

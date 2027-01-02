@@ -207,13 +207,13 @@ def _strip_combining_with_map(text: str) -> Tuple[str, list[int]]:
     return "".join(chars), idx_map
 
 
-def _lower_with_map(text: str) -> Tuple[str, list[int]]:
+def _casefold_with_map(text: str) -> Tuple[str, list[int]]:
     chars: list[str] = []
     idx_map: list[int] = []
     for i, ch in enumerate(text):
-        lowered = ch.lower()
-        chars.append(lowered)
-        idx_map.extend([i] * len(lowered))
+        folded = ch.casefold()
+        chars.append(folded)
+        idx_map.extend([i] * len(folded))
     return "".join(chars), idx_map
 
 
@@ -240,21 +240,34 @@ def _find_char_span(prompt: str, sub: str) -> Optional[Tuple[int, int]]:
                 return orig_s, orig_e
 
     # 3. Raw substring fallback (never split right before a combining mark attached to the final char).
-    # Lowercase with an index map: some characters expand when lowercased
-    # (U+0130 becomes "i" + U+0307), so a hit in the lowercased prompt is
+    # Casefold with an index map: some characters expand when casefolded
+    # (U+0130 becomes "i" + U+0307), so a hit in the casefolded prompt is
     # not at the same index in the original and must be mapped back.
-    prompt_lower, idx_map = _lower_with_map(prompt)
-    sub_lower = sub.lower()
-    if not sub_lower:
+    # Casefold (not lower) also keeps context-dependent casing consistent:
+    # Greek final sigma casefolds to the same form in prompt and query,
+    # where per-character lower() would give a different sigma than
+    # sub.lower() gives at the end of the query.
+    prompt_folded, idx_map = _casefold_with_map(prompt)
+    sub_folded = sub.casefold()
+    if not sub_folded:
         return None
     search_from = 0
     while True:
-        idx = prompt_lower.find(sub_lower, search_from)
+        idx = prompt_folded.find(sub_folded, search_from)
         if idx < 0:
             return None
-        end_lower = idx + len(sub_lower)
+        end_folded = idx + len(sub_folded)
+        # Never match halfway through an expanded character: a hit that
+        # starts or ends inside one original character's casefolded form
+        # (for example the "i" half of U+0130) is not a real match.
+        if idx > 0 and idx_map[idx] == idx_map[idx - 1]:
+            search_from = idx + 1
+            continue
+        if end_folded < len(prompt_folded) and idx_map[end_folded] == idx_map[end_folded - 1]:
+            search_from = idx + 1
+            continue
         orig_s = idx_map[idx]
-        orig_e = idx_map[end_lower - 1] + 1
+        orig_e = idx_map[end_folded - 1] + 1
         if orig_e < len(prompt) and unicodedata.category(prompt[orig_e]) in ("Mn", "Mc"):
             search_from = idx + 1
             continue
