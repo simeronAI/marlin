@@ -21,24 +21,25 @@
 
 **Marlin** (`marlin-kv`) is the official PyTorch library, evaluation suite, and open-weight model family for [Marlin: Recurrent KV Memory for Looped Language Models](https://arxiv.org/abs/2612.39723) by Konstantinos Sarantinos and Gregory Sarantinos (Simeron Technologies).
 
-* **Marlin-4B (2.6 GB `Q4_K_M`, trained on Qwen3.5-4B, 256K context):** 66.0% 6-exam BF16 average at 114.9 tok/s (`Q4_K_M`) on Apple M4 Max, leading all <= 4 GB models, matching Devstral Small 2 24B (66.0% vs. 65.1%), and beating Ministral 3 (3B, 8B, 14B), Gemma 4 E2B (5B total), Phi-4 14B, Qwen3-8B, and base Qwen3.5-4B.
-* **Marlin-4B-Dory (trained on NVIDIA Dory 2.0-4B, zero external teacher):** 100% pure self-distillation lifting fast `K=2` MATH-500 from 21.4% to 70.0% (+48.6 pp) and 6-exam avg from 51.8% to 61.1%.
-* **Marlin-9B (5.3 GB, trained on Qwen3.5-9B):** Drop-in `k=1` weights reaching 62.1% GPQA Diamond (+12.6 pp vs. base 9B), 90.8% HumanEval, and 93.2% GSM8K at 2.6x faster decode.
-* **Zero extra parameters and raw logs included:** Every table and chart traces directly to raw JSON files in `eval_results/`.
+* **Marlin-4B (`Qwen3.5-4B`, 256K context, Apache-2.0):** `66.1%` full 1,835-question 6-exam average in drop-in `Q8_0` (`4.48 GB`, `84.7 tok/s` M4 Max), matching BF16 `k=8` (`66.0%`), and `64.2%` in `Q4_K_M` (`2.74 GB` / `2.55 GiB`, `52.0%` full GPQA, `114.9 tok/s` M4 Max). Official Apple Silicon [`Marlin-4B-MLX-4bit`](https://huggingface.co/SimeronAI/Marlin-4B-MLX-4bit) (`2.37 GB`) runs at `138` to `143 tok/s` using `2.68 GB` peak RAM.
+* **Marlin-9B (`Qwen3.5-9B`, 256K context, Apache-2.0):** Drop-in `k=1` weights reaching `68.3%` BF16 (`62.1%` GPQA, `90.8%` HumanEval), **`67.6%`** in upgraded `imatrix` `Q4_K_M` (`5.68 GB`, `90.8%` HumanEval, `57.6%` GPQA), and `67.2%` in `Q8_0` (`9.53 GB`, `60.1%` GPQA, `75.2%` MATH-500) at `2.6x` faster decode than base `Qwen3.5-9B`.
+* **Marlin-4B-Dory (`NVIDIA Dory 2.0-4B`, zero external teacher):** 100% pure self-distillation lifting fast `K=2` MATH-500 from `21.4%` to `70.0%` (`+48.6 pp`) and 6-exam avg from `51.8%` to `61.1%`.
+* **Zero extra parameters and raw logs included:** Every BF16 and full 1,835-question GGUF table traces directly to raw JSON files in `eval_results/`.
 
 ## Models
 
-| Model | Trained On | 4-Bit Size | Highlights | License |
+| Model | Trained On | Local Sizes | Highlights | License |
 | :--- | :--- | :---: | :--- | :---: |
-| **[Marlin-4B](https://huggingface.co/SimeronAI/Marlin-4B)** | `Qwen3.5-4B` | 2.6 GB (`Q4_K_M`) | 66.0% 6-exam BF16 avg, 114.9 tok/s M4 Max, 3.6x faster than Qwen3.5-9B | Apache-2.0 |
-| **[Marlin-9B](https://huggingface.co/SimeronAI/Marlin-9B)** | `Qwen3.5-9B` | 5.3 GB (`Q4_K_M`) | Drop-in `k=1`: 62.1% GPQA (+12.6 pp), 90.8% HumanEval, 93.2% GSM8K | Apache-2.0 |
-| **[Marlin-4B-Dory](https://huggingface.co/SimeronAI/Marlin-4B-Dory)** | `NVIDIA Dory 2.0-4B` | 2.5 GB (est.) | Pure zero-teacher `K=2`: 61.1% avg (+9.3 pp vs. NT), 70.0% MATH-500 (+48.6 pp) | OpenMDW-1.1 |
+| **[Marlin-4B](https://huggingface.co/SimeronAI/Marlin-4B)** | `Qwen3.5-4B` | `2.74 GB` `Q4_K_M` / `4.48 GB` `Q8_0` | `66.1%` `Q8_0` / `64.2%` `Q4_K_M` full 6-exam avg (`114.9 tok/s` M4 Max) | Apache-2.0 |
+| **[Marlin-4B-MLX-4bit](https://huggingface.co/SimeronAI/Marlin-4B-MLX-4bit)** | `SimeronAI/Marlin-4B` | `2.37 GB` MLX 4-bit | Native Apple Silicon: `138` to `143 tok/s`, `2.68 GB` peak RAM on M4 Max | Apache-2.0 |
+| **[Marlin-9B](https://huggingface.co/SimeronAI/Marlin-9B)** | `Qwen3.5-9B` | `5.68 GB` `Q4_K_M` / `9.53 GB` `Q8_0` | `67.6%` `imatrix Q4_K_M` (`90.8%` HumanEval), `60.1%` `Q8_0` / `62.1%` BF16 GPQA | Apache-2.0 |
+| **[Marlin-4B-Dory](https://huggingface.co/SimeronAI/Marlin-4B-Dory)** | `NVIDIA Dory 2.0-4B` | `7.7 GB` BF16 (`K=2` looped) | Pure zero-teacher `K=2`: `61.1%` avg (`+9.3 pp` vs. NT), `70.0%` MATH-500 (`+48.6 pp`) | OpenMDW-1.1 |
 
 ## Benchmarks
 
-All six-exam accuracy scores below are BF16 on H100 (`k=8, B=512` for `Marlin-4B`, `64.8%` in drop-in `k=1` BF16), while `2.6 GB` (`2.55 GiB`) is the `Q4_K_M` GGUF footprint (on 30-problem M4 Max `Q4_K_M` slices, HumanEval is 93.3%, MATH-500 is 70.0%, and GPQA is 43.3% vs. 54.0% BF16). All models ran inside the same zero-shot greedy No-Think evaluation setup (`temperature=0.0`, `max_tokens=2048`, `enable_thinking=False` for baselines, `B=512` bounded slots for Marlin, and native `mistral_common` chat formatting for Mistral 3 and Devstral 2) across GPQA Diamond (`N=198`), MATH-500 (`N=500`), HumanEval (`N=164`), MBPP (`N=257`), IFEval (`N=541`), and LiveCodeBench v6 (`N=175`). `Gemma 4 E2B` (9.4% boxed) and `Gemma 4 E4B` (4.2% boxed) use official `math_verify` on MATH-500 so omitted `\boxed{}` formatting is never penalized. Raw JSON outputs are committed under `eval_results/`. All charts use linear axes.
+Table 1 compares all 13 sub-25B open models in BF16 under the same zero-shot greedy harness (`temperature=0.0`, `max_tokens=2048`, `enable_thinking=False` for baselines, `B=512` bounded `<think>` cap for Marlin, and native `mistral_common` chat formatting for Mistral 3 and Devstral 2) across GPQA Diamond (`N=198`), MATH-500 (`N=500`), HumanEval (`N=164`), MBPP (`N=257`), IFEval (`N=541`), and LiveCodeBench v6 (`N=175`). Table 2 reports full 1,835-question `llama.cpp` (`k=1`, `temperature=0.0`) results for our quantized GGUF builds (`eval_results/marlin_v1_polish_full6.json`). `Gemma 4 E2B` (9.4% boxed) and `Gemma 4 E4B` (4.2% boxed) use official `math_verify` on MATH-500 so omitted `\boxed{}` formatting is never penalized. Raw JSON outputs are committed under `eval_results/`. All charts use linear axes.
 
-### 1. `Marlin-4B` vs. Latest 2025-2026 Open Models (3B to 24B, Linear Scale)
+### 1. `Marlin-4B` vs. Latest 2025-2026 Open Models (BF16, 3B to 24B, Linear Scale)
 
 <p align="center">
   <picture>
@@ -61,17 +62,27 @@ All six-exam accuracy scores below are BF16 on H100 (`k=8, B=512` for `Marlin-4B
 
 <sup>1</sup> `Est. Decode (100 GB/s)` = unweighted 6-exam mean total generated tokens (hidden + visible) * 4-bit size / `100 GB/s`. For `Marlin-4B`: `(282.8 hidden + 149.5 visible) = 432.3 tokens * 2.6 GB / 100 = 11.2 s` (`11.0 s` at `2.55 GiB`, `11.8 s` at `2.74 GB`).
 
+### 2. Full 1,835-Question GGUF Precision Audit (`llama.cpp` `k=1`, Greedy)
+
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/benchmarks_dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="assets/benchmarks_light.png">
-    <img alt="Marlin-4B vs. Latest 2025-2026 Sub-25B Open Models Including Gemma 4 and Ministral 3 / Devstral 2 (Linear Scale)" src="assets/benchmarks_light.png" width="96%">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/marlin_v1_polish_quant_dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/marlin_v1_polish_quant_light.png">
+    <img alt="Marlin-4B and Marlin-9B Full 1,835-Question GGUF Precision Sweep (Linear Scale)" src="assets/marlin_v1_polish_quant_light.png" width="98%">
   </picture>
 </p>
 
-`Marlin-4B` (66.0% BF16, 2.6 GB `Q4_K_M`, 11.2 s) remains the top model under 4 GB, matches `Devstral Small 2 24B` (65.1%, 14.3 GB) at 5.5x smaller size, and beats `Ministral 3 14B` (62.7%), `Ministral 3 8B` (58.8%), `Ministral 3 3B` (54.8%), and `Gemma 4 E2B` (61.7%, 5.1B total, 3.1 GB). Larger models scoring higher overall require 2x to 3x more memory and 3.6x to 4.1x slower decode: `Qwen3.5-9B` (68.8%, 5.3 GB, 40.8 s), `Gemma 4 E4B` (69.2%, 8.0B total, 5.3 GB, 43.1 s), and `Gemma 4 12B` (78.0%, 7.5 GB, 45.8 s). Under the matched 2,048-token `math_verify` grader, `Marlin-4B` scores 82.8% on MATH-500 (67.8% 6-exam average). Our larger **`Marlin-9B`** (`k=1` standard weights, 5.3 GB, 15.5 s) reaches **62.1% GPQA Diamond**, **90.8% HumanEval**, **82.5% MBPP**, and **93.2% GSM8K**.
+| Build | Disk Size | GPQA (`198`) | MATH-500 (`500`) | HumanEval (`164`) | MBPP (`257`) | IFEval (`541`) | LCB v6 (`175`) | **6-Exam Avg** |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`Marlin-4B-Q8_0.gguf`** (shipped) | 4.48 GB | 52.5 | 73.6 | 84.8 | 79.4 | **76.3** | **29.7** | 66.1 |
+| **`Marlin-4B-Q4_K_M.gguf`** (shipped) | 2.74 GB | 52.0 | 70.2 | 81.7 | 77.8 | 76.0 | 27.4 | 64.2 |
+| `Marlin-4B IQ3_M` (`imatrix` reference) | 2.20 GB | 43.9 | 70.4 | 80.5 | 68.5 | 73.8 | 24.6 | 60.3 |
+| **`Marlin-9B-Q4_K_M.gguf`** (`imatrix`, shipped) | 5.68 GB | 57.6 | 73.8 | **90.8** | **81.3** | 72.5 | **29.7** | **67.6** |
+| **`Marlin-9B-Q8_0.gguf`** (shipped) | 9.53 GB | **60.1** | **75.2** | 88.4 | **81.3** | 73.0 | 25.1 | 67.2 |
 
-### 2. `Marlin-4B-Dory` vs. Initial NVIDIA Dory 2.0-4B (Fast `K=2` Mode, Zero External Teacher)
+Every row above covers all 1,835 questions in standard `llama.cpp` (`k=1`, `temperature=0.0`, `0.0%` empty replies, logged in `eval_results/marlin_v1_polish_full6.json`). Measured live Apple M4 Max Metal footprints (`q8_0` KV cache): `Marlin-4B-Q4_K_M.gguf` runs at `114.9 tok/s` using `2.83 GiB` (`4K`) and `3.07 GiB` (`16K`), `Marlin-4B-Q8_0.gguf` runs at `84.7 tok/s` using `4.14 GiB` (`4K`) and `4.68 GiB` (`16K`), and [`Marlin-4B-MLX-4bit`](https://huggingface.co/SimeronAI/Marlin-4B-MLX-4bit) (`2.37 GB`) runs at `138` to `143 tok/s` using `2.68 GB` peak RAM. Larger BF16 models scoring higher overall require 2x to 3x more memory and 3.6x to 4.1x slower decode: `Qwen3.5-9B` (`68.8%`, `5.3 GB`, `40.8 s`), `Gemma 4 E4B` (`69.2%`, `8.0B` total, `5.3 GB`, `43.1 s`), and `Gemma 4 12B` (`78.0%`, `7.5 GB`, `45.8 s`). Under the matched 2,048-token `math_verify` grader, `Marlin-4B` scores `82.8%` on MATH-500 (`67.8%` 6-exam average).
+
+### 3. `Marlin-4B-Dory` vs. Initial NVIDIA Dory 2.0-4B (Fast `K=2` Mode, Zero External Teacher)
 
 <p align="center">
   <picture>
@@ -95,7 +106,7 @@ All six-exam accuracy scores below are BF16 on H100 (`k=8, B=512` for `Marlin-4B
 
 100% pure NVIDIA self-distillation (zero external teacher). NVIDIA's uncapped 20k-token `K=4` thinking mode was left untouched.
 
-### 3. Paper 1: Unseen Two-Hop Composition (`n = 243`, Zero Entity Leakage)
+### 4. Paper 1: Unseen Two-Hop Composition (`n = 243`, Zero Entity Leakage)
 
 | Model | Method | Prefill Passes | Unseen 2-Hop Strict (%) | Multi-Token Bridge (%) | Unmasked Swap Flip (%) |
 | :--- | :--- | :---: | :---: | :---: | :---: |
@@ -110,12 +121,24 @@ All six-exam accuracy scores below are BF16 on H100 (`k=8, B=512` for `Marlin-4B
 
 ## Quick Start
 
-### Run `Marlin-4B` locally (2.6 GB, 115 tok/s on Apple M4 Max)
+### Run `Marlin-4B` locally (`Q4_K_M`, `Q8_0`, or Apple Silicon `MLX`)
 
 With **Ollama** (one-line pull with bundled concise system prompt and `temperature=0.0`):
 
 ```bash
+# 2.74 GB Q4_K_M (114.9 tok/s M4 Max, 64.2% full 6-exam avg)
 ollama run hf.co/SimeronAI/Marlin-4B --hidethinking
+
+# 4.48 GB Q8_0 (84.7 tok/s M4 Max, 66.1% full 6-exam avg)
+ollama run hf.co/SimeronAI/Marlin-4B:Q8_0 --hidethinking
+```
+
+With **Apple Silicon MLX** (`2.37 GB`, `138` to `143 tok/s`, `2.68 GB` peak RAM on M4 Max):
+
+```bash
+pip install -U mlx-lm
+mlx_lm.generate --model SimeronAI/Marlin-4B-MLX-4bit --temp 0.0 --max-tokens 512 \
+  --prompt "Write a concise Python function is_prime(n) returning bool."
 ```
 
 Or with **`llama.cpp`** (full stacked speed flags):
@@ -132,7 +155,7 @@ llama-cli -hf SimeronAI/Marlin-4B:Q4_K_M \
 ```
 
 > [!NOTE]
-> Qwen3.5 GGUFs require `llama.cpp >= 1.2.0` (build `13368`+) for fused `ssm_beta_alpha` tensors. The flags stack Flash Attention (`-fa on`), 8-bit KV cache (`-ctk q8_0 -ctv q8_0`), Marlin's exact `B=512` thinking cap (`--reasoning-budget 512`), and zero-VRAM n-gram speculative drafting (`--spec-type ngram-simple`). You can also test `Marlin-4B` in your browser via the [Hugging Face Space](https://huggingface.co/spaces/SimeronAI/Marlin-4B-Demo), run it at 60 tok/s on a free T4 GPU in [Google Colab](https://colab.research.google.com/github/simeronAI/marlin/blob/main/examples/marlin_4b_colab.ipynb), or download `Marlin-4B-Q4_K_M.gguf` inside PocketPal AI (iOS/Android) and LM Studio (if LM Studio reports `llama-server` exited before becoming healthy, switch Speculative Decoding from `MTP` to `Off`).
+> Qwen3.5 GGUFs require `llama.cpp >= 1.2.0` (build `13368`+) for fused `ssm_beta_alpha` tensors. On low-RAM CPU-only machines, add `--no-repack` to trim peak system RAM. You can also test `Marlin-4B` in your browser via the [Hugging Face Space](https://huggingface.co/spaces/SimeronAI/Marlin-4B-Demo), run it at `60 tok/s` on a free T4 GPU in [Google Colab](https://colab.research.google.com/github/simeronAI/marlin/blob/main/examples/marlin_4b_colab.ipynb), or download `Marlin-4B` directly inside PocketPal AI (iOS/Android) and LM Studio.
 
 ### Install `marlin-kv` PyTorch primitives
 
@@ -176,9 +199,7 @@ next_hop_embeds = overwrite_register_slots(
 )
 ```
 
-When projecting several positions per request, use `soft_decode_slots` to feed Phase 2
-without retaining logits for the whole batch. It calls a row-wise head on up to
-`chunk_size` positions at a time. Use the existing functions if you need the logits.
+When projecting several positions per request, use `soft_decode_slots` to feed Phase 2 without retaining logits for the whole batch. It calls a row-wise head on up to `chunk_size` positions at a time. Use the existing functions if you need the logits.
 
 ```python
 from marlin import soft_decode_slots
@@ -189,16 +210,12 @@ phase2_embeds, phase2_mask = inject_virtual_prefix(prompt_embeds, memory_slots, 
 ```
 
 <details>
-<summary>Additional runtimes (Ollama, vLLM, and Marlin-4B-Dory via NVIDIA Automodel)</summary>
+<summary>Additional runtimes (Marlin-9B Ollama, vLLM, and Marlin-4B-Dory via NVIDIA Automodel)</summary>
 
 ```bash
-# One-line Ollama chat (auto-loads Q4_K_M + concise system prompt + temperature 0.0)
-ollama run hf.co/SimeronAI/Marlin-4B --hidethinking
-
-# Or download and import locally via the bundled Modelfile
-hf download SimeronAI/Marlin-4B Marlin-4B-Q4_K_M.gguf Modelfile --local-dir .
-ollama create marlin-4b -f Modelfile
-ollama run marlin-4b --hidethinking
+# Marlin-9B upgraded imatrix Q4_K_M (5.68 GB, 67.6% avg) or Q8_0 (9.53 GB)
+ollama run hf.co/SimeronAI/Marlin-9B --hidethinking
+ollama run hf.co/SimeronAI/Marlin-9B:Q8_0 --hidethinking
 ```
 
 ```bash
@@ -226,7 +243,10 @@ model = Dory2ForCausalLM.from_pretrained(local_dir, config=cfg, backend=backend,
 
 ## How Marlin Works
 
-Intermediate hidden states in looped language models drift off the input embedding manifold `E_in` and overwrite the same token position in place. Marlin adds zero architectural parameters: Phase 1 projects intermediate states back onto `E_in` via top-k soft decoding with RMS matching, and Phase 2 writes those slots into dedicated KV memory after `BOS`.
+This repository spans two related tracks that share the same zero-parameter silent-reasoning design:
+
+1. **Paper 1 and `marlin-kv` (Looped Models: `Ouro`, `Huginn`, `NVIDIA Dory`):** Intermediate hidden states in looped language models drift off the input embedding manifold `E_in` and overwrite the same token position in place. Phase 1 projects intermediate states back onto `E_in` via top-k soft decoding with RMS matching, and Phase 2 commits those slots into dedicated KV memory after `BOS`.
+2. **`Marlin-4B` and `Marlin-9B` (Standard `Qwen3.5` Checkpoints):** Both models keep the exact non-looped 32-layer hybrid `Qwen3.5` architecture (zero extra parameters) and apply bounded `<think>` distillation (`<= 512` tokens) with soft-projection regularization and outcome-verified RL so replies stay direct and fast in stock `llama.cpp`, `Ollama`, `MLX`, and `vLLM`.
 
 ```mermaid
 flowchart LR
@@ -234,8 +254,8 @@ flowchart LR
   L1 --> SD["soft_decode_topk_module (Project onto E_in + RMS Match)"]
   SD --> KV["Phase 2: Commit Slots z_1..z_M in Dedicated KV Memory"]
   P --> KV
-  KV --> L2["Bounded Silent Reasoning (<= 512 Slots)"]
-  L2 --> ANS["Direct Answer (5 to 8 Visible Tokens on Math/Science)"]
+  KV --> L2["Later Loop Pass (Ouro / Huginn / Dory)"]
+  L2 --> ANS["Direct Answer Without Visible CoT"]
 ```
 
 ## Reproducing Paper 1
@@ -278,4 +298,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for pull request guidelines and [SECURITY
 
 ## License
 
-`marlin-kv`, `Marlin-4B`, and `Marlin-9B` are released under [Apache-2.0](LICENSE). `Marlin-4B-Dory` follows upstream NVIDIA Dory 2.0-4B's [OpenMDW-1.1](https://openmdw.ai/license/1-1/).
+`marlin-kv`, `Marlin-4B`, `Marlin-4B-MLX-4bit`, and `Marlin-9B` are released under [Apache-2.0](LICENSE). `Marlin-4B-Dory` follows upstream NVIDIA Dory 2.0-4B's [OpenMDW-1.1](https://openmdw.ai/license/1-1/).

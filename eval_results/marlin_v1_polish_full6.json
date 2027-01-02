@@ -1,0 +1,636 @@
+{
+  "arms": {
+    "marlin_4b_live_q4km": {
+      "model_path": "/root/work/models/Marlin-4B/gguf/Marlin-4B-LIVE-Q4_K_M.gguf",
+      "file_size_bytes": 2741248992,
+      "mode": "marlin",
+      "sys_prompt": "",
+      "think_freq_pen": 0.0,
+      "tasks": {
+        "gpqa": {
+          "n": 198,
+          "correct": 103,
+          "acc": 0.5202,
+          "mean_think_tokens": 484.1,
+          "mean_ans_tokens": 6.0,
+          "self_halt_rate": 0.202,
+          "rep_loop_rate": 0.0101,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 70.3
+        },
+        "math500": {
+          "n": 500,
+          "correct": 351,
+          "acc": 0.702,
+          "correct_mv": 369,
+          "acc_mv": 0.738,
+          "mean_think_tokens": 334.0,
+          "mean_ans_tokens": 9.3,
+          "self_halt_rate": 0.686,
+          "rep_loop_rate": 0.0,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 132.7
+        },
+        "humaneval": {
+          "n": 164,
+          "correct": 134,
+          "acc": 0.8171,
+          "mean_think_tokens": 178.2,
+          "mean_ans_tokens": 86.8,
+          "self_halt_rate": 0.8232,
+          "rep_loop_rate": 0.0,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 45.7
+        },
+        "mbpp": {
+          "n": 257,
+          "correct": 200,
+          "acc": 0.7782,
+          "mean_think_tokens": 164.5,
+          "mean_ans_tokens": 58.7,
+          "self_halt_rate": 0.8482,
+          "rep_loop_rate": 0.0078,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 58.7
+        },
+        "ifeval": {
+          "n": 541,
+          "correct": 411,
+          "acc": 0.7597,
+          "inst_strict_acc": 0.8261,
+          "mean_think_tokens": 152.4,
+          "mean_ans_tokens": 214.9,
+          "self_halt_rate": 0.8484,
+          "rep_loop_rate": 0.0555,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 139.8
+        },
+        "lcb_v6": {
+          "n": 175,
+          "correct": 48,
+          "acc": 0.2743,
+          "mean_think_tokens": 409.4,
+          "mean_ans_tokens": 535.2,
+          "self_halt_rate": 0.3371,
+          "rep_loop_rate": 0.0114,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 157.1
+        }
+      },
+      "six_exam_avg": 0.6419
+    },
+    "marlin_4b_imatrix_q4km": {
+      "model_path": "/root/work/models/Marlin-4B/gguf/Marlin-4B-Q4_K_M-imatrix.gguf",
+      "file_size_bytes": 2741249696,
+      "mode": "marlin",
+      "sys_prompt": "",
+      "think_freq_pen": 0.0,
+      "tasks": {
+        "gpqa": {
+          "n": 198,
+          "correct": 107,
+          "acc": 0.5404,
+          "mean_think_tokens": 478.0,
+          "mean_ans_tokens": 6.0,
+          "self_halt_rate": 0.2172,
+          "rep_loop_rate": 0.0152,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 70.8
+        },
+        "math500": {
+          "n": 500,
+          "correct": 353,
+          "acc": 0.706,
+          "correct_mv": 370,
+          "acc_mv": 0.74,
+          "mean_think_tokens": 334.9,
+          "mean_ans_tokens": 9.3,
+          "self_halt_rate": 0.692,
+          "rep_loop_rate": 0.0,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 130.6
+        },
+        "humaneval": {
+          "n": 164,
+          "correct": 130,
+          "acc": 0.7927,
+          "mean_think_tokens": 156.9,
+          "mean_ans_tokens": 79.8,
+          "self_halt_rate": 0.8902,
+          "rep_loop_rate": 0.0,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 40.7
+        },
+        "mbpp": {
+          "n": 257,
+          "correct": 196,
+          "acc": 0.7626,
+          "mean_think_tokens": 150.4,
+          "mean_ans_tokens": 55.1,
+          "self_halt_rate": 0.8677,
+          "rep_loop_rate": 0.0,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 56.3
+        },
+        "ifeval": {
+          "n": 541,
+          "correct": 399,
+          "acc": 0.7375,
+          "inst_strict_acc": 0.8153,
+          "mean_think_tokens": 147.8,
+          "mean_ans_tokens": 211.1,
+          "self_halt_rate": 0.8762,
+          "rep_loop_rate": 0.0499,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 139.5
+        },
+        "lcb_v6": {
+          "n": 175,
+          "correct": 42,
+          "acc": 0.24,
+          "mean_think_tokens": 392.3,
+          "mean_ans_tokens": 515.8,
+          "self_halt_rate": 0.4171,
+          "rep_loop_rate": 0.0171,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 168.2
+        }
+      },
+      "six_exam_avg": 0.6299
+    },
+    "marlin_4b_q8_0": {
+      "model_path": "/root/work/models/Marlin-4B/gguf/Marlin-4B-Q8_0.gguf",
+      "file_size_bytes": 4482407904,
+      "mode": "marlin",
+      "sys_prompt": "",
+      "think_freq_pen": 0.0,
+      "tasks": {
+        "gpqa": {
+          "n": 198,
+          "correct": 104,
+          "acc": 0.5253,
+          "mean_think_tokens": 475.6,
+          "mean_ans_tokens": 6.0,
+          "self_halt_rate": 0.2424,
+          "rep_loop_rate": 0.0051,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 73.3
+        },
+        "math500": {
+          "n": 500,
+          "correct": 368,
+          "acc": 0.736,
+          "correct_mv": 386,
+          "acc_mv": 0.772,
+          "mean_think_tokens": 326.1,
+          "mean_ans_tokens": 9.4,
+          "self_halt_rate": 0.706,
+          "rep_loop_rate": 0.002,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 134.6
+        },
+        "humaneval": {
+          "n": 164,
+          "correct": 139,
+          "acc": 0.8476,
+          "mean_think_tokens": 166.7,
+          "mean_ans_tokens": 79.6,
+          "self_halt_rate": 0.8841,
+          "rep_loop_rate": 0.0,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 44.2
+        },
+        "mbpp": {
+          "n": 257,
+          "correct": 204,
+          "acc": 0.7938,
+          "mean_think_tokens": 155.0,
+          "mean_ans_tokens": 54.4,
+          "self_halt_rate": 0.8794,
+          "rep_loop_rate": 0.0,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 61.1
+        },
+        "ifeval": {
+          "n": 541,
+          "correct": 413,
+          "acc": 0.7634,
+          "inst_strict_acc": 0.8321,
+          "mean_think_tokens": 151.7,
+          "mean_ans_tokens": 209.1,
+          "self_halt_rate": 0.8558,
+          "rep_loop_rate": 0.0351,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 148.4
+        },
+        "lcb_v6": {
+          "n": 175,
+          "correct": 52,
+          "acc": 0.2971,
+          "mean_think_tokens": 401.5,
+          "mean_ans_tokens": 501.7,
+          "self_halt_rate": 0.4,
+          "rep_loop_rate": 0.0114,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 160.4
+        }
+      },
+      "six_exam_avg": 0.6605
+    },
+    "marlin_4b_imatrix_iq3m": {
+      "model_path": "/root/work/models/Marlin-4B/gguf/Marlin-4B-IQ3_M-imatrix.gguf",
+      "file_size_bytes": 2196614816,
+      "mode": "marlin",
+      "sys_prompt": "",
+      "think_freq_pen": 0.0,
+      "tasks": {
+        "gpqa": {
+          "n": 198,
+          "correct": 87,
+          "acc": 0.4394,
+          "mean_think_tokens": 490.6,
+          "mean_ans_tokens": 6.0,
+          "self_halt_rate": 0.1616,
+          "rep_loop_rate": 0.0101,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 75.7
+        },
+        "math500": {
+          "n": 500,
+          "correct": 352,
+          "acc": 0.704,
+          "correct_mv": 370,
+          "acc_mv": 0.74,
+          "mean_think_tokens": 340.1,
+          "mean_ans_tokens": 9.0,
+          "self_halt_rate": 0.662,
+          "rep_loop_rate": 0.0,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 140.7
+        },
+        "humaneval": {
+          "n": 164,
+          "correct": 132,
+          "acc": 0.8049,
+          "mean_think_tokens": 209.0,
+          "mean_ans_tokens": 81.8,
+          "self_halt_rate": 0.7317,
+          "rep_loop_rate": 0.0122,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 45.7
+        },
+        "mbpp": {
+          "n": 257,
+          "correct": 176,
+          "acc": 0.6848,
+          "mean_think_tokens": 166.1,
+          "mean_ans_tokens": 53.5,
+          "self_halt_rate": 0.8405,
+          "rep_loop_rate": 0.0039,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 61.5
+        },
+        "ifeval": {
+          "n": 541,
+          "correct": 399,
+          "acc": 0.7375,
+          "inst_strict_acc": 0.8201,
+          "mean_think_tokens": 160.4,
+          "mean_ans_tokens": 219.5,
+          "self_halt_rate": 0.8355,
+          "rep_loop_rate": 0.0518,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 154.9
+        },
+        "lcb_v6": {
+          "n": 175,
+          "correct": 43,
+          "acc": 0.2457,
+          "mean_think_tokens": 414.8,
+          "mean_ans_tokens": 522.7,
+          "self_halt_rate": 0.3543,
+          "rep_loop_rate": 0.0114,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 274.6
+        }
+      },
+      "six_exam_avg": 0.6027
+    },
+    "marlin_9b_live_q4km": {
+      "model_path": "/root/work/models/Marlin-9B/gguf/Marlin-9B-LIVE-Q4_K_M.gguf",
+      "file_size_bytes": 5681017888,
+      "mode": "marlin",
+      "sys_prompt": "",
+      "think_freq_pen": 0.0,
+      "tasks": {
+        "gpqa": {
+          "n": 198,
+          "correct": 111,
+          "acc": 0.5606,
+          "mean_think_tokens": 371.1,
+          "mean_ans_tokens": 6.0,
+          "self_halt_rate": 0.6061,
+          "rep_loop_rate": 0.0051,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 75.4
+        },
+        "math500": {
+          "n": 500,
+          "correct": 368,
+          "acc": 0.736,
+          "correct_mv": 393,
+          "acc_mv": 0.786,
+          "mean_think_tokens": 249.1,
+          "mean_ans_tokens": 9.0,
+          "self_halt_rate": 0.84,
+          "rep_loop_rate": 0.004,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 140.2
+        },
+        "humaneval": {
+          "n": 164,
+          "correct": 143,
+          "acc": 0.872,
+          "mean_think_tokens": 144.6,
+          "mean_ans_tokens": 81.5,
+          "self_halt_rate": 0.9329,
+          "rep_loop_rate": 0.0,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 50.7
+        },
+        "mbpp": {
+          "n": 257,
+          "correct": 211,
+          "acc": 0.821,
+          "mean_think_tokens": 130.7,
+          "mean_ans_tokens": 51.2,
+          "self_halt_rate": 0.9377,
+          "rep_loop_rate": 0.0039,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 63.6
+        },
+        "ifeval": {
+          "n": 541,
+          "correct": 386,
+          "acc": 0.7135,
+          "inst_strict_acc": 0.7986,
+          "mean_think_tokens": 79.9,
+          "mean_ans_tokens": 167.5,
+          "self_halt_rate": 0.9667,
+          "rep_loop_rate": 0.0296,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 143.5
+        },
+        "lcb_v6": {
+          "n": 175,
+          "correct": 51,
+          "acc": 0.2914,
+          "mean_think_tokens": 173.4,
+          "mean_ans_tokens": 310.6,
+          "self_halt_rate": 0.9257,
+          "rep_loop_rate": 0.0057,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 155.0
+        }
+      },
+      "six_exam_avg": 0.6657
+    },
+    "marlin_9b_imatrix_q4km": {
+      "model_path": "/root/work/models/Marlin-9B/gguf/Marlin-9B-Q4_K_M-imatrix.gguf",
+      "file_size_bytes": 5681018560,
+      "mode": "marlin",
+      "sys_prompt": "",
+      "think_freq_pen": 0.0,
+      "tasks": {
+        "gpqa": {
+          "n": 198,
+          "correct": 114,
+          "acc": 0.5758,
+          "mean_think_tokens": 356.5,
+          "mean_ans_tokens": 6.0,
+          "self_halt_rate": 0.7071,
+          "rep_loop_rate": 0.0051,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 77.0
+        },
+        "math500": {
+          "n": 500,
+          "correct": 369,
+          "acc": 0.738,
+          "correct_mv": 394,
+          "acc_mv": 0.788,
+          "mean_think_tokens": 250.8,
+          "mean_ans_tokens": 8.7,
+          "self_halt_rate": 0.842,
+          "rep_loop_rate": 0.0,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 139.8
+        },
+        "humaneval": {
+          "n": 164,
+          "correct": 149,
+          "acc": 0.9085,
+          "mean_think_tokens": 150.9,
+          "mean_ans_tokens": 83.5,
+          "self_halt_rate": 0.9451,
+          "rep_loop_rate": 0.0,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 55.3
+        },
+        "mbpp": {
+          "n": 257,
+          "correct": 209,
+          "acc": 0.8132,
+          "mean_think_tokens": 129.8,
+          "mean_ans_tokens": 51.1,
+          "self_halt_rate": 0.9533,
+          "rep_loop_rate": 0.0,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 62.6
+        },
+        "ifeval": {
+          "n": 541,
+          "correct": 392,
+          "acc": 0.7246,
+          "inst_strict_acc": 0.8034,
+          "mean_think_tokens": 84.8,
+          "mean_ans_tokens": 170.4,
+          "self_halt_rate": 0.9593,
+          "rep_loop_rate": 0.024,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 146.7
+        },
+        "lcb_v6": {
+          "n": 175,
+          "correct": 52,
+          "acc": 0.2971,
+          "mean_think_tokens": 196.8,
+          "mean_ans_tokens": 278.8,
+          "self_halt_rate": 0.92,
+          "rep_loop_rate": 0.0,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 149.9
+        }
+      },
+      "six_exam_avg": 0.6762
+    },
+    "marlin_9b_imatrix_q6k": {
+      "model_path": "/root/work/models/Marlin-9B/gguf/Marlin-9B-Q6_K-imatrix.gguf",
+      "file_size_bytes": 7359264448,
+      "mode": "marlin",
+      "sys_prompt": "",
+      "think_freq_pen": 0.0,
+      "tasks": {
+        "gpqa": {
+          "n": 198,
+          "correct": 115,
+          "acc": 0.5808,
+          "mean_think_tokens": 354.2,
+          "mean_ans_tokens": 6.0,
+          "self_halt_rate": 0.6667,
+          "rep_loop_rate": 0.0101,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 79.8
+        },
+        "math500": {
+          "n": 500,
+          "correct": 367,
+          "acc": 0.734,
+          "correct_mv": 391,
+          "acc_mv": 0.782,
+          "mean_think_tokens": 241.9,
+          "mean_ans_tokens": 8.7,
+          "self_halt_rate": 0.856,
+          "rep_loop_rate": 0.0,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 151.7
+        },
+        "humaneval": {
+          "n": 164,
+          "correct": 144,
+          "acc": 0.878,
+          "mean_think_tokens": 143.7,
+          "mean_ans_tokens": 81.9,
+          "self_halt_rate": 0.9573,
+          "rep_loop_rate": 0.0,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 54.6
+        },
+        "mbpp": {
+          "n": 257,
+          "correct": 209,
+          "acc": 0.8132,
+          "mean_think_tokens": 126.3,
+          "mean_ans_tokens": 52.1,
+          "self_halt_rate": 0.9416,
+          "rep_loop_rate": 0.0,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 67.5
+        },
+        "ifeval": {
+          "n": 541,
+          "correct": 402,
+          "acc": 0.7431,
+          "inst_strict_acc": 0.8177,
+          "mean_think_tokens": 85.7,
+          "mean_ans_tokens": 170.6,
+          "self_halt_rate": 0.9667,
+          "rep_loop_rate": 0.0333,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 156.8
+        },
+        "lcb_v6": {
+          "n": 175,
+          "correct": 44,
+          "acc": 0.2514,
+          "mean_think_tokens": 180.7,
+          "mean_ans_tokens": 298.1,
+          "self_halt_rate": 0.96,
+          "rep_loop_rate": 0.0,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 143.7
+        }
+      },
+      "six_exam_avg": 0.6667
+    },
+    "marlin_9b_q8_0": {
+      "model_path": "/root/work/models/Marlin-9B/gguf/Marlin-9B-Q8_0.gguf",
+      "file_size_bytes": 9527506432,
+      "mode": "marlin",
+      "sys_prompt": "",
+      "think_freq_pen": 0.0,
+      "tasks": {
+        "gpqa": {
+          "n": 198,
+          "correct": 119,
+          "acc": 0.601,
+          "mean_think_tokens": 357.5,
+          "mean_ans_tokens": 6.0,
+          "self_halt_rate": 0.6869,
+          "rep_loop_rate": 0.0101,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 82.1
+        },
+        "math500": {
+          "n": 500,
+          "correct": 376,
+          "acc": 0.752,
+          "correct_mv": 399,
+          "acc_mv": 0.798,
+          "mean_think_tokens": 251.8,
+          "mean_ans_tokens": 8.9,
+          "self_halt_rate": 0.84,
+          "rep_loop_rate": 0.0,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 150.8
+        },
+        "humaneval": {
+          "n": 164,
+          "correct": 145,
+          "acc": 0.8841,
+          "mean_think_tokens": 145.9,
+          "mean_ans_tokens": 82.9,
+          "self_halt_rate": 0.9573,
+          "rep_loop_rate": 0.0,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 55.2
+        },
+        "mbpp": {
+          "n": 257,
+          "correct": 209,
+          "acc": 0.8132,
+          "mean_think_tokens": 128.8,
+          "mean_ans_tokens": 53.3,
+          "self_halt_rate": 0.9611,
+          "rep_loop_rate": 0.0,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 67.5
+        },
+        "ifeval": {
+          "n": 541,
+          "correct": 395,
+          "acc": 0.7301,
+          "inst_strict_acc": 0.801,
+          "mean_think_tokens": 88.7,
+          "mean_ans_tokens": 157.6,
+          "self_halt_rate": 0.9538,
+          "rep_loop_rate": 0.0314,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 158.6
+        },
+        "lcb_v6": {
+          "n": 175,
+          "correct": 44,
+          "acc": 0.2514,
+          "mean_think_tokens": 193.4,
+          "mean_ans_tokens": 287.0,
+          "self_halt_rate": 0.9257,
+          "rep_loop_rate": 0.0,
+          "empty_reply_rate": 0.0,
+          "elapsed_sec": 171.5
+        }
+      },
+      "six_exam_avg": 0.672
+    }
+  }
+}
